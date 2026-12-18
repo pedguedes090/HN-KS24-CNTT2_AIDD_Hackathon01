@@ -169,8 +169,14 @@ Chi tiết hơn: docs/CHALLENGE.md.
 ## 6. Git, phạm vi sửa và build (mục 4.5)
 
 ~~~text
-$ git log --oneline   (snapshot tại commit 18a8c6e; các commit sau chỉ thay đổi tài liệu: submission.md, docs/PLAN.md, không đổi mã nguồn)
-18a8c6e docs: add review corrections, evidence logs and critique of sample-agent.diff
+$ git log --oneline   (snapshot tại commit d8690d8; các commit sau chỉ đồng bộ tài liệu trong docs/PLAN.md và submission.md, không đổi mã nguồn)
+d8690d8 docs: remove hardcoded DB password from evidence script and sync audit findings
+dba5251 fix(web): ignore stale filter responses, auto-load report, add field names
+cfbed9f fix(api): reject empty memberId filter with 400
+3b07481 docs: fill student name, class and repository link in submission.md
+1b05625 docs: clarify git summary snapshot note in submission.md
+0883bc8 docs: record real run evidence, critique and final plan status
+ad1e736 docs: add review corrections, evidence logs and critique of sample-agent.diff
 074b9c9 fix(web): remove favicon 404 and make filter updates race-free
 1f17483 fix(api): accept renew and return requests without body or Content-Type
 2430644 feat(frontend): add member filter, pickup, renewal, return, history and report UI
@@ -178,30 +184,30 @@ d4f5748 feat(backend): implement search, member filter, pickup, renewal history,
 52bca44 docs: add project conventions, specification and implementation plan
 bf5715e chore: import starter-kit (baseline, unmodified)
 
-$ git diff --stat bf5715e HEAD -- . ":(exclude)submission.md"
- AGENTS.md                                          |  66 +++++
- .../com/booknest/controller/LoanController.java    |  69 +++++-
+$ git diff --stat bf5715e d8690d8 -- . ":(exclude)submission.md"
+ AGENTS.md                                          |  68 +++++
+ .../com/booknest/controller/LoanController.java    |  69 ++++-
  .../com/booknest/controller/ReportController.java  |  25 ++
- .../java/com/booknest/dto/MemberReportRow.java     |  28 +++
+ .../java/com/booknest/dto/MemberReportRow.java     |  28 ++
  .../booknest/exception/GlobalExceptionHandler.java |   6 +
- .../main/java/com/booknest/model/RenewalLog.java   |  51 +++
+ .../main/java/com/booknest/model/RenewalLog.java   |  51 ++++
  .../com/booknest/repository/LoanRepository.java    |   5 +
  .../booknest/repository/RenewalLogRepository.java  |   9 +
- .../java/com/booknest/service/LoanService.java     | 182 +++++++++++++-
+ .../java/com/booknest/service/LoanService.java     | 182 ++++++++++++-
  booknest-library/database/init.sql                 |  12 +
  booknest-library/frontend/index.html               |   1 +
- booknest-library/frontend/src/App.jsx              | 269 +++++++++++++++++++--
+ booknest-library/frontend/src/App.jsx              | 301 +++++++++++++++++++--
  booknest-library/frontend/src/api/loansApi.js      |  36 ++-
  booknest-library/frontend/src/styles.css           |   4 +
- docs/CHALLENGE.md                                  |  86 +++++
- docs/PLAN.md                                       |  81 ++++++
- docs/SPEC.md                                       | 194 +++++++++++++++++++
+ docs/CHALLENGE.md                                  |  86 ++++++
+ docs/PLAN.md                                       |  89 ++++++
+ docs/SPEC.md                                       | 194 +++++++++++++
  docs/evidence/00-original-init-startup.txt         |   6 +
- docs/evidence/api-evidence.txt                     | 116 ++++++++++
- docs/evidence/ui-evidence.md                       |  22 ++
- docs/evidence/verify-api.ps1                       | 145 +++++++++++++
- 21 files changed, 1387 insertions(+), 26 deletions(-)
-# (cộng thêm vài chục dòng của chính submission.md ở commit cuối)
+ docs/evidence/api-evidence.txt                     | 116 ++++++++
+ docs/evidence/ui-evidence.md                       |  23 ++
+ docs/evidence/verify-api.ps1                       | 150 ++++++++++
+ 21 files changed, 1430 insertions(+), 31 deletions(-)
+# (chính submission.md được cộng thêm khi so với baseline; xem git diff --stat bf5715e HEAD)
 
 $ git status --short
 (không có dòng nào — working tree sạch sau commit cuối)
@@ -211,13 +217,13 @@ $ cd frontend && npm run build
 > vite build
 vite v5.4.21 building for production...
 ✓ 32 modules transformed.
-dist/index.html                   0.69 kB │ gzip:  0.45 kB
+dist/index.html                   0.69 kB │ gzip:  0.46 kB
 dist/assets/index-C88gKp4o.css    1.18 kB │ gzip:  0.55 kB
-dist/assets/index-Dtvtr8DY.js   151.92 kB │ gzip: 48.69 kB
-✓ built in 657ms
+dist/assets/index-BnaLRPNG.js   152.34 kB │ gzip: 48.82 kB
+✓ built in 804ms
 
 $ cd backend && .\gradlew.bat compileJava
-BUILD SUCCESSFUL in 1s
+BUILD SUCCESSFUL in 3s
 
 # Kiểm tra không commit bí mật/thư mục build:
 $ git ls-files | Select-String -Pattern "^\.env$|^booknest-library/\.env$|node_modules|backend/build/|backend/\.gradle/|frontend/dist/"
@@ -226,8 +232,13 @@ $ git check-ignore -v booknest-library/.env booknest-library/backend/build bookn
 booknest-library/.gitignore:1:.env	booknest-library/.env
 booknest-library/.gitignore:4:backend/build/	booknest-library/backend/build
 booknest-library/.gitignore:6:frontend/node_modules/	booknest-library/frontend/node_modules
+$ git grep -n "DbPassword = " -- docs/evidence/verify-api.ps1
+docs/evidence/verify-api.ps1:8:  [string]$DbPassword = $env:BOOKNEST_DB_PASSWORD
+(quét toàn bộ commit của nhánh sau khi purge: không còn mật khẩu MySQL hardcode; script đọc mật khẩu từ biến môi trường BOOKNEST_DB_PASSWORD)
 ~~~
 
 **Nhận xét phạm vi sửa:** các tệp bị sửa chỉ nằm trong backend/src (Java), frontend/src + index.html (chỉ thêm link favicon), database/init.sql (chỉ thêm bảng renewal_logs) và tài liệu (AGENTS.md, docs/**, submission.md). Không sửa sample-agent.diff, .env, .env.example, build.gradle, package.json, vite.config.js, gradlew; không có tệp nào ngoài phạm vi mục 1 của AGENTS.md.
+
+**Ghi chú bổ sung (sau rà soát độc lập lần 2):** đã bỏ mật khẩu MySQL hardcode khỏi `docs/evidence/verify-api.ps1` (đọc từ biến môi trường `BOOKNEST_DB_PASSWORD`, purge khỏi lịch sử git, force-push), đổi `memberId=` rỗng → 400, thay ví dụ #13 bằng #12 trong bảng phản biện, đồng bộ SPEC/PLAN với log thực tế, thêm thuộc tính name cho ô nhập và tự tải báo cáo khi đủ hai ngày (Console không còn `[error]`/`[issue]`).
 
 **Ghi chú bổ sung:** đã chạy backend với bản init.sql gốc của starter-kit (không có bảng renewal_logs): Hibernate ddl-auto=update tự tạo bảng, POST /api/loans/5/renew vẫn trả 200 (docs/evidence/00-original-init-startup.txt). Regression: POST /api/loans tạo mới 201, phiếu thứ 3 trong hạn mức 201, phiếu vượt giới hạn 3 → 409; lọc status=RETURNED vẫn đúng.
