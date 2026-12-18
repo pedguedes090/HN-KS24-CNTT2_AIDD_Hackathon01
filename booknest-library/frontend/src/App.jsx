@@ -112,10 +112,12 @@ export default function App() {
     }
   }
 
+  useEffect(() => {
+    refreshList(filters);
+  }, [filters]);
+
   function changeFilter(field, value) {
-    const next = { ...filters, [field]: value };
-    setFilters(next);
-    refreshList(next);
+    setFilters((previous) => ({ ...previous, [field]: value }));
   }
 
   async function handlePickUp(loanId) {
