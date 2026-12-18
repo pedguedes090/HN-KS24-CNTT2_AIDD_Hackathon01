@@ -1,0 +1,324 @@
+diff --git a/backend/src/main/java/com/booknest/controller/LoanController.java b/backend/src/main/java/com/booknest/controller/LoanController.java
+index f362de8..46d81be 100644
+--- a/backend/src/main/java/com/booknest/controller/LoanController.java
++++ b/backend/src/main/java/com/booknest/controller/LoanController.java
+@@ -3,6 +3,7 @@ package com.booknest.controller;
+ import com.booknest.dto.CreateLoanRequest;
+ import com.booknest.model.Loan;
+ import com.booknest.service.LoanService;
++import com.fasterxml.jackson.databind.JsonNode;
+ import java.util.List;
+ import java.util.Map;
+ import org.springframework.http.HttpStatus;
+@@ -21,8 +22,14 @@ public class LoanController {
+   @GetMapping
+   public Map<String, List<Loan>> listLoans(
+       @RequestParam(required = false) String status,
+-      @RequestParam(required = false) String keyword) {
+-    return Map.of("loans", loanService.listLoans(status, keyword));
++      @RequestParam(required = false) String keyword,
++      @RequestParam(required = false) String memberId) {
++    return Map.of("loans", loanService.listLoans(status, keyword, memberId));
++  }
++
++  @GetMapping("/{id}")
++  public Map<String, Object> getLoanDetail(@PathVariable Long id) {
++    return loanService.getLoanDetail(id);
+   }
+ 
+   @PostMapping
+@@ -30,4 +37,19 @@ public class LoanController {
+     Loan created = loanService.createLoan(request);
+     return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("loan", created));
+   }
++
++  @PostMapping("/{id}/pickup")
++  public Map<String, Loan> pickUpLoan(@PathVariable Long id) {
++    return Map.of("loan", loanService.pickUpLoan(id));
++  }
++
++  @PostMapping("/{id}/renew")
++  public Map<String, Object> renewLoan(
++      @PathVariable Long id,
++      @RequestBody(required = false) JsonNode body) {
++    // Strict whole number: 2.5, "3" or a missing value become null, and the service answers 400.
++    JsonNode value = body != null ? body.get("extraDays") : null;
++    Integer extraDays = value != null && value.isIntegralNumber() && value.canConvertToInt() ? value.intValue() : null;
++    return loanService.renewLoan(id, extraDays);
++  }
+ }
+diff --git a/backend/src/main/java/com/booknest/model/RenewalLog.java b/backend/src/main/java/com/booknest/model/RenewalLog.java
+new file mode 100644
+index 0000000..9918889
+--- /dev/null
++++ b/backend/src/main/java/com/booknest/model/RenewalLog.java
+@@ -0,0 +1,51 @@
++package com.booknest.model;
++
++import jakarta.persistence.*;
++import java.time.LocalDate;
++
++@Entity
++@Table(name = "renewal_logs")
++public class RenewalLog {
++  @Id
++  @GeneratedValue(strategy = GenerationType.IDENTITY)
++  private Long id;
++
++  @Column(name = "loan_id", nullable = false)
++  private Long loanId;
++
++  @Column(name = "old_due_date", nullable = false)
++  private LocalDate oldDueDate;
++
++  @Column(name = "new_due_date", nullable = false)
++  private LocalDate newDueDate;
++
++  @Column(name = "extra_days", nullable = false)
++  private int extraDays;
++
++  @Column(nullable = false)
++  private int fine;
++
++  @Column(name = "created_at", nullable = false)
++  private LocalDate createdAt;
++
++  public Long getId() { return id; }
++  public void setId(Long id) { this.id = id; }
++
++  public Long getLoanId() { return loanId; }
++  public void setLoanId(Long loanId) { this.loanId = loanId; }
++
++  public LocalDate getOldDueDate() { return oldDueDate; }
++  public void setOldDueDate(LocalDate oldDueDate) { this.oldDueDate = oldDueDate; }
++
++  public LocalDate getNewDueDate() { return newDueDate; }
++  public void setNewDueDate(LocalDate newDueDate) { this.newDueDate = newDueDate; }
++
++  public int getExtraDays() { return extraDays; }
++  public void setExtraDays(int extraDays) { this.extraDays = extraDays; }
++
++  public int getFine() { return fine; }
++  public void setFine(int fine) { this.fine = fine; }
++
++  public LocalDate getCreatedAt() { return createdAt; }
++  public void setCreatedAt(LocalDate createdAt) { this.createdAt = createdAt; }
++}
+diff --git a/backend/src/main/java/com/booknest/repository/LoanRepository.java b/backend/src/main/java/com/booknest/repository/LoanRepository.java
+index 118ea28..11d6668 100644
+--- a/backend/src/main/java/com/booknest/repository/LoanRepository.java
++++ b/backend/src/main/java/com/booknest/repository/LoanRepository.java
+@@ -9,4 +9,6 @@ public interface LoanRepository extends JpaRepository<Loan, Long> {
+   List<Loan> findAllByOrderByIdAsc();
+ 
+   long countByMemberIdAndStatusIn(Long memberId, List<LoanStatus> statuses);
++
++  List<Loan> findByMemberIdAndStatus(Long memberId, LoanStatus status);
+ }
+diff --git a/backend/src/main/java/com/booknest/repository/RenewalLogRepository.java b/backend/src/main/java/com/booknest/repository/RenewalLogRepository.java
+new file mode 100644
+index 0000000..b72b0ac
+--- /dev/null
++++ b/backend/src/main/java/com/booknest/repository/RenewalLogRepository.java
+@@ -0,0 +1,9 @@
++package com.booknest.repository;
++
++import com.booknest.model.RenewalLog;
++import java.util.List;
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface RenewalLogRepository extends JpaRepository<RenewalLog, Long> {
++  List<RenewalLog> findByLoanIdOrderByIdAsc(Long loanId);
++}
+diff --git a/backend/src/main/java/com/booknest/service/LoanService.java b/backend/src/main/java/com/booknest/service/LoanService.java
+index 50e9451..b5a157b 100644
+--- a/backend/src/main/java/com/booknest/service/LoanService.java
++++ b/backend/src/main/java/com/booknest/service/LoanService.java
+@@ -6,35 +6,50 @@ import com.booknest.model.Book;
+ import com.booknest.model.Loan;
+ import com.booknest.model.LoanStatus;
+ import com.booknest.model.Member;
++import com.booknest.model.RenewalLog;
+ import com.booknest.repository.BookRepository;
+ import com.booknest.repository.LoanRepository;
+ import com.booknest.repository.MemberRepository;
++import com.booknest.repository.RenewalLogRepository;
+ import java.time.LocalDate;
+ import java.time.format.DateTimeParseException;
++import java.time.temporal.ChronoUnit;
+ import java.util.List;
++import java.util.Locale;
++import java.util.Map;
+ import org.springframework.beans.factory.annotation.Value;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
+ 
+ @Service
+ public class LoanService {
+   public static final int LOAN_DAYS = 14;
+   public static final int MAX_ACTIVE_LOANS = 3;
++  public static final int HOLD_DAYS = 2;
++  public static final int MAX_RENEWAL_COUNT = 2;
++  public static final int MAX_EXTRA_DAYS = 7;
++  public static final int MAX_OVERDUE_DAYS_TO_RENEW = 5;
++  public static final int MEMBER_RENEWAL_DAY_QUOTA = 10;
++  public static final int SINGLE_RATE_LATE_DAYS = 3;
+   private static final List<LoanStatus> ACTIVE_STATUSES = List.of(LoanStatus.RESERVED, LoanStatus.BORROWED);
+ 
+   private final LoanRepository loanRepository;
+   private final BookRepository bookRepository;
+   private final MemberRepository memberRepository;
++  private final RenewalLogRepository renewalLogRepository;
+   private final String configuredToday;
+ 
+   public LoanService(
+       LoanRepository loanRepository,
+       BookRepository bookRepository,
+       MemberRepository memberRepository,
++      RenewalLogRepository renewalLogRepository,
+       @Value("${booknest.today:2026-12-22}") String configuredToday) {
+     this.loanRepository = loanRepository;
+     this.bookRepository = bookRepository;
+     this.memberRepository = memberRepository;
++    this.renewalLogRepository = renewalLogRepository;
+     this.configuredToday = configuredToday;
+   }
+ 
+@@ -53,6 +68,15 @@ public class LoanService {
+     }
+   }
+ 
++  /** Late days 1-3 cost 1x the daily fine, from day 4 each day costs 2x; one calculation never exceeds the book price. */
++  public static int calculateLateFine(int dailyFine, int bookPrice, long lateDays) {
++    if (lateDays <= 0) return 0;
++    long singleRateDays = Math.min(lateDays, SINGLE_RATE_LATE_DAYS);
++    long doubleRateDays = Math.max(lateDays - SINGLE_RATE_LATE_DAYS, 0);
++    long fine = singleRateDays * dailyFine + doubleRateDays * 2L * dailyFine;
++    return (int) Math.min(fine, bookPrice);
++  }
++
+   public List<Book> listBooks() {
+     return bookRepository.findAllByOrderByIdAsc();
+   }
+@@ -61,7 +85,7 @@ public class LoanService {
+     return memberRepository.findAllByOrderByIdAsc();
+   }
+ 
+-  public List<Loan> listLoans(String statusFilter, String keywordFilter) {
++  public List<Loan> listLoans(String statusFilter, String keywordFilter, String memberIdFilter) {
+     LoanStatus status = null;
+     if (statusFilter != null && !statusFilter.isEmpty()) {
+       try {
+@@ -70,20 +94,46 @@ public class LoanService {
+         throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid status filter");
+       }
+     }
++    Long memberId = null;
++    if (memberIdFilter != null && !memberIdFilter.isEmpty()) {
++      if (!memberIdFilter.matches("^[1-9]\\d{0,17}$")) {
++        throw new ApiException(HttpStatus.BAD_REQUEST, "memberId must be a positive whole number");
++      }
++      memberId = Long.parseLong(memberIdFilter);
++      if (!memberRepository.existsById(memberId)) {
++        throw new ApiException(HttpStatus.NOT_FOUND, "Member not found");
++      }
++    }
++    String keyword = keywordFilter == null ? "" : keywordFilter.trim().toLowerCase(Locale.ROOT);
+ 
+     List<Loan> loans = loanRepository.findAllByOrderByIdAsc();
+     if (status != null) {
+       final LoanStatus targetStatus = status;
+       loans = loans.stream().filter(l -> l.getStatus() == targetStatus).toList();
+     }
+-    if (keywordFilter != null && !keywordFilter.isEmpty()) {
++    if (!keyword.isEmpty()) {
+       loans = loans.stream()
+-          .filter(l -> l.getBook().getTitle().contains(keywordFilter))
++          .filter(l -> l.getBook().getTitle().toLowerCase(Locale.ROOT).contains(keyword))
+           .toList();
+     }
++    if (memberId != null) {
++      final Long targetMemberId = memberId;
++      loans = loans.stream().filter(l -> l.getMember().getId().equals(targetMemberId)).toList();
++    }
+     return loans;
+   }
+ 
++  private Loan findLoan(Long loanId) {
++    return loanRepository.findById(loanId)
++        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Loan not found"));
++  }
++
++  public Map<String, Object> getLoanDetail(Long loanId) {
++    Loan loan = findLoan(loanId);
++    List<RenewalLog> history = renewalLogRepository.findByLoanIdOrderByIdAsc(loanId);
++    return Map.of("loan", loan, "history", history);
++  }
++
+   public Loan createLoan(CreateLoanRequest request) {
+     if (request == null || request.getMemberId() == null) {
+       throw new ApiException(HttpStatus.BAD_REQUEST, "memberId is required");
+@@ -111,4 +161,62 @@ public class LoanService {
+     loan.setStatus(LoanStatus.RESERVED);
+     return loanRepository.save(loan);
+   }
++
++  public Loan pickUpLoan(Long loanId) {
++    Loan loan = findLoan(loanId);
++    if (loan.getStatus() != LoanStatus.RESERVED) {
++      throw new ApiException(HttpStatus.CONFLICT, "Only RESERVED loans can be picked up");
++    }
++    LocalDate today = getToday();
++    LocalDate lastHoldDay = loan.getBorrowDate().plusDays(HOLD_DAYS);
++    if (today.isBefore(loan.getBorrowDate()) || today.isAfter(lastHoldDay)) {
++      throw new ApiException(HttpStatus.CONFLICT, "Pick-up is only allowed from borrowDate to borrowDate + 2 days");
++    }
++    loan.setStatus(LoanStatus.BORROWED);
++    return loanRepository.save(loan);
++  }
++
++  @Transactional
++  public Map<String, Object> renewLoan(Long loanId, Integer extraDays) {
++    if (extraDays == null || extraDays < 1 || extraDays > MAX_EXTRA_DAYS) {
++      throw new ApiException(HttpStatus.BAD_REQUEST, "extraDays must be a whole number from 1 to 7");
++    }
++    Loan loan = findLoan(loanId);
++    LocalDate today = getToday();
++    LocalDate oldDueDate = loan.getDueDate();
++    long overdueDays = Math.max(ChronoUnit.DAYS.between(oldDueDate, today), 0);
++    if (overdueDays > MAX_OVERDUE_DAYS_TO_RENEW) {
++      throw new ApiException(HttpStatus.CONFLICT, "Loan is more than 5 days overdue; return the book instead");
++    }
++    if (loan.getRenewalCount() >= MAX_RENEWAL_COUNT) {
++      throw new ApiException(HttpStatus.CONFLICT, "Maximum renewal limit (2) reached");
++    }
++    int usedDays = loanRepository.findByMemberIdAndStatus(loan.getMember().getId(), LoanStatus.BORROWED).stream()
++        .mapToInt(Loan::getRenewedDays)
++        .sum();
++    if (usedDays + extraDays >= MEMBER_RENEWAL_DAY_QUOTA) {
++      throw new ApiException(HttpStatus.CONFLICT, "Member renewal quota (10 days on BORROWED loans) exceeded");
++    }
++
++    int fine = calculateLateFine(loan.getBook().getDailyFine(), loan.getBook().getPrice(), overdueDays);
++    LocalDate baseDate = overdueDays > 0 ? today : oldDueDate;
++    LocalDate newDueDate = baseDate.plusDays(extraDays);
++    loan.setDueDate(newDueDate);
++    loan.setRenewalCount(loan.getRenewalCount() + 1);
++    loan.setRenewedDays(loan.getRenewedDays() + extraDays);
++    loan.setRenewalFine(loan.getRenewalFine() + fine);
++    Loan saved = loanRepository.save(loan);
++
++    RenewalLog log = new RenewalLog();
++    log.setLoanId(loanId);
++    log.setOldDueDate(loan.getDueDate());
++    log.setNewDueDate(newDueDate);
++    log.setExtraDays(extraDays);
++    log.setFine(fine);
++    log.setCreatedAt(today);
++    renewalLogRepository.save(log);
++
++    List<RenewalLog> history = renewalLogRepository.findByLoanIdOrderByIdAsc(loanId);
++    return Map.of("loan", saved, "fine", fine, "history", history);
++  }
+ }
