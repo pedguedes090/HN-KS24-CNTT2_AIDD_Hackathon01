@@ -1,9 +1,9 @@
 # PHIẾU NỘP BÀI – HACKATHON 01
 
 - **Mã đề:** 04
-- **Họ và tên:** (tự điền)
-- **Lớp:** (tự điền)
-- **Link repository GitHub:** (tự điền sau khi push)
+- **Họ và tên:** Nguyễn Đăng Dương
+- **Lớp:** CNTT2
+- **Link repository GitHub:** https://github.com/pedguedes090/HN-KS24-CNTT2_AIDD_Hackathon01.git
 - **Hệ điều hành:** Windows 11
 - **Phiên bản Java, Node.js:** Java runtime 21.0.10, Gradle toolchain JDK 17 (eclipse_adoptium-17), Node.js v24.15.0, MySQL 8.0.46
 
