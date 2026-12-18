@@ -1,0 +1,6 @@
+DB loaded from baseline commit bf5715e init.sql (no renewal_logs table). Backend started afterwards.
+GET /api/health -> {"ok":true,"today":"2026-12-22"}
+SHOW TABLES -> books, loans, members, renewal_logs
+SHOW TABLES LIKE renewal_logs -> renewal_logs
+POST /api/loans/5/renew body={"extraDays":3} -> HTTP 200 {"fine":0,"loan":{"id":5,"book":{"id":2,"title":"How to Win Friends and Influence People","author":"Dale Carnegie","price":86000,"dailyFine":3000},"member":{"id":1,"fullName":"Nguyen Thu Trang","points":40},"borrowDate":"2026-12-10","dueDate":"2026-12-27","status":"BORROWED","renewalCount":1,"renewedDays":3,"renewalFine":0,"lateFine":0,"damageFee":0,"pointsChange":0,"returnCondition":null,"returnedDate":null},"history":[{"id":1,"loanId":5,"oldDueDate":"2026-12-24","newDueDate":"2026-12-27","extraDays":3,"fine":0,"createdAt":"2026-12-22"}]}
+SELECT * FROM renewal_logs -> 1	5	2026-12-24	2026-12-27	3	0	2026-12-22

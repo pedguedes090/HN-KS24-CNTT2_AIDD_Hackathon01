@@ -7,6 +7,7 @@ Tài liệu này là ràng buộc cho mọi agent/coding assistant làm việc t
 
 - `booknest-library/backend/src/main/java/com/booknest/**`: thêm/sửa controller, service, repository, model, DTO, exception handler.
 - `booknest-library/frontend/src/**`: `App.jsx`, `api/loansApi.js`, `styles.css`. Không thêm thư viện npm mới.
+- `booknest-library/frontend/index.html`: chỉ được thêm thẻ `<link rel="icon" ...>` để loại bỏ lỗi đỏ 404 favicon trên Console.
 - `booknest-library/database/init.sql`: chỉ được THÊM bảng `renewal_logs` (không sửa dữ liệu mẫu, không sửa bảng `books`/`members`/`loans`).
 - `submission.md`: điền bằng chứng, bảng phản biện, kết quả git/build.
 - `docs/**`: tài liệu này, đặc tả, kế hoạch, bằng chứng.

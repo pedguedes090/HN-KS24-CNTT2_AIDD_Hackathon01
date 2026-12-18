@@ -130,7 +130,7 @@ Mọi lỗi trả `{"error": "..."}` (kể cả id sai kiểu trên path, query 
 - Gọi API thất bại → banner lỗi màu đỏ; thành công → banner xanh và làm mới danh sách phiếu + thành viên (điểm thay đổi) + báo cáo.
 - Khu vực "Lịch sử gia hạn": hiển thị bảng các lần gia hạn của phiếu được chọn (hạn trả cũ, hạn trả mới, số ngày thêm, phạt, ngày thực hiện), lấy từ API nên còn sau khi tải lại trang.
 - Khu vực "Báo cáo theo thành viên": hai ô `date` from/to để trống ban đầu (người dùng tự chọn, không hardcode ngày mẫu) + nút Xem báo cáo + bảng (mã, tên, số phiếu đã trả, số phiếu trả trễ, tổng phạt). Form tạo phiếu lấy member/book/today động từ API, không hardcode id/ngày mẫu.
-- Không lỗi đỏ trên Console trình duyệt; `npm run build` thành công.
+- Không lỗi đỏ trên Console trình duyệt (đã thêm favicon data-URI vào `index.html` để tránh 404 `/favicon.ico`); `npm run build` thành công.
 
 ## 9. Phạm vi KHÔNG làm
 
