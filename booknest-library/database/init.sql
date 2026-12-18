@@ -37,6 +37,18 @@ CREATE TABLE loans (
   CONSTRAINT fk_loans_member FOREIGN KEY (member_id) REFERENCES members(id)
 );
 
+-- Renewal history designed for section 4.2
+CREATE TABLE renewal_logs (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  loan_id BIGINT NOT NULL,
+  old_due_date DATE NOT NULL,
+  new_due_date DATE NOT NULL,
+  extra_days INT NOT NULL,
+  fine INT NOT NULL,
+  created_at DATE NOT NULL,
+  CONSTRAINT fk_renewal_logs_loan FOREIGN KEY (loan_id) REFERENCES loans(id)
+);
+
 -- Default system date (BOOKNEST_TODAY): 2026-12-22
 
 INSERT INTO books (id, title, author, price, daily_fine) VALUES
