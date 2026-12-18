@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   createLoan,
   fetchBooks,
@@ -45,18 +45,24 @@ export default function App() {
   const [report, setReport] = useState(null);
   const [reportPeriod, setReportPeriod] = useState(null);
 
+  const listRequestSeq = useRef(0);
+
   async function refreshList(nextFilters = filters) {
+    const seq = ++listRequestSeq.current;
     try {
       const [healthData, loansData, membersData] = await Promise.all([
         fetchHealth(),
         fetchLoans(nextFilters),
         fetchMembers(),
       ]);
+      if (seq !== listRequestSeq.current) return;
       setToday(healthData.today);
       setLoans(loansData.loans);
       setMembers(membersData.members);
     } catch (err) {
-      setBanner({ type: "err", text: err.message });
+      if (seq === listRequestSeq.current) {
+        setBanner({ type: "err", text: err.message });
+      }
     }
   }
 
@@ -170,6 +176,19 @@ export default function App() {
     }
   }
 
+  function changeReportFilter(field, value) {
+    const next = { ...reportFilters, [field]: value };
+    setReportFilters(next);
+    if (next.from && next.to) {
+      fetchReport(next.from, next.to)
+        .then((data) => {
+          setReport(data.report);
+          setReportPeriod({ from: data.from, to: data.to });
+        })
+        .catch((err) => setBanner({ type: "err", text: err.message }));
+    }
+  }
+
   async function handleReport(event) {
     event.preventDefault();
     try {
@@ -191,14 +210,14 @@ export default function App() {
       <div className="card">
         <h3>Tạo phiếu mượn (đặt giữ sách)</h3>
         <form className="form-grid" onSubmit={handleCreate}>
-          <select value={form.memberId} onChange={(e) => setForm({ ...form, memberId: e.target.value })}>
+          <select name="memberId" value={form.memberId} onChange={(e) => setForm({ ...form, memberId: e.target.value })}>
             {members.map((member) => (
               <option key={member.id} value={member.id}>
                 {member.fullName} ({member.points} điểm)
               </option>
             ))}
           </select>
-          <select value={form.bookId} onChange={(e) => setForm({ ...form, bookId: e.target.value })}>
+          <select name="bookId" value={form.bookId} onChange={(e) => setForm({ ...form, bookId: e.target.value })}>
             {books.map((book) => (
               <option key={book.id} value={book.id}>
                 {book.title}
@@ -206,7 +225,7 @@ export default function App() {
             ))}
           </select>
           <label>
-            Ngày hẹn lấy <input type="date" value={form.borrowDate} onChange={(e) => setForm({ ...form, borrowDate: e.target.value })} />
+            Ngày hẹn lấy <input type="date" name="borrowDate" value={form.borrowDate} onChange={(e) => setForm({ ...form, borrowDate: e.target.value })} />
           </label>
           <button type="submit">Tạo phiếu</button>
         </form>
@@ -214,18 +233,19 @@ export default function App() {
 
       <div className="card">
         <div className="filter-row">
-          <select value={filters.status} onChange={(e) => changeFilter("status", e.target.value)}>
+          <select name="status" value={filters.status} onChange={(e) => changeFilter("status", e.target.value)}>
             <option value="">Tất cả trạng thái</option>
             {Object.entries(STATUS_LABELS).map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
             ))}
           </select>
           <input
+            name="keyword"
             placeholder="Tìm theo tên sách"
             value={filters.keyword}
             onChange={(e) => changeFilter("keyword", e.target.value)}
           />
-          <select value={filters.memberId} onChange={(e) => changeFilter("memberId", e.target.value)}>
+          <select name="memberId" value={filters.memberId} onChange={(e) => changeFilter("memberId", e.target.value)}>
             <option value="">Tất cả thành viên</option>
             {members.map((member) => (
               <option key={member.id} value={member.id}>
@@ -261,6 +281,7 @@ export default function App() {
                         type="number"
                         min="1"
                         max="7"
+                        name={`extraDays-${loan.id}`}
                         className="days-input"
                         aria-label={`Số ngày gia hạn phiếu ${loan.id}`}
                         value={extraDays[loan.id] ?? "3"}
@@ -268,6 +289,7 @@ export default function App() {
                       />
                       <button type="button" onClick={() => handleRenew(loan.id)}>Gia hạn</button>
                       <select
+                        name={`condition-${loan.id}`}
                         aria-label={`Tình trạng sách phiếu ${loan.id}`}
                         value={conditions[loan.id] ?? "GOOD"}
                         onChange={(e) => setConditions({ ...conditions, [loan.id]: e.target.value })}
@@ -325,10 +347,10 @@ export default function App() {
         <h3>Báo cáo theo thành viên</h3>
         <form className="filter-row" onSubmit={handleReport}>
           <label>
-            Từ ngày <input type="date" value={reportFilters.from} onChange={(e) => setReportFilters({ ...reportFilters, from: e.target.value })} />
+            Từ ngày <input type="date" name="from" value={reportFilters.from} onChange={(e) => changeReportFilter("from", e.target.value)} />
           </label>
           <label>
-            Đến ngày <input type="date" value={reportFilters.to} onChange={(e) => setReportFilters({ ...reportFilters, to: e.target.value })} />
+            Đến ngày <input type="date" name="to" value={reportFilters.to} onChange={(e) => changeReportFilter("to", e.target.value)} />
           </label>
           <button type="submit">Xem báo cáo</button>
         </form>
