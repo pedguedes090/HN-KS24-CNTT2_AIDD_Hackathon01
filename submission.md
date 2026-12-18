@@ -168,7 +168,7 @@ Chi tiết hơn: docs/CHALLENGE.md.
 ## 6. Git, phạm vi sửa và build (mục 4.5)
 
 ~~~text
-$ git log --oneline   (tại commit 18a8c6e; commit kế tiếp chỉ điền tệp submission.md)
+$ git log --oneline   (snapshot tại commit 18a8c6e; các commit sau chỉ thay đổi tài liệu: submission.md, docs/PLAN.md, không đổi mã nguồn)
 18a8c6e docs: add review corrections, evidence logs and critique of sample-agent.diff
 074b9c9 fix(web): remove favicon 404 and make filter updates race-free
 1f17483 fix(api): accept renew and return requests without body or Content-Type
