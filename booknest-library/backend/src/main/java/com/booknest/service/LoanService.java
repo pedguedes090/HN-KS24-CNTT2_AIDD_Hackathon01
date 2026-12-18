@@ -101,7 +101,7 @@ public class LoanService {
       }
     }
     Long memberId = null;
-    if (memberIdFilter != null && !memberIdFilter.isEmpty()) {
+    if (memberIdFilter != null) {
       if (!memberIdFilter.matches("^[0-9]+$")) {
         throw new ApiException(HttpStatus.BAD_REQUEST, "memberId must be a positive whole number");
       }
