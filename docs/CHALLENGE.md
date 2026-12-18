@@ -22,7 +22,7 @@ Không có dòng nào kiểm tra `loan.getStatus() != LoanStatus.BORROWED`.
 
 **Hậu quả khi chạy thật:** mọi phiếu RESERVED / RETURNED / CANCELLED đều gia hạn được, trái quy tắc "chỉ gia hạn được phiếu BORROWED" (mục 4.2) và trái yêu cầu "sau RETURNED, gia hạn phiếu đó → 409" (mục 4.3).
 
-Ví dụ dữ liệu mẫu: phiếu #1 là RESERVED (sách 3, thành viên 1, dueDate 2027-01-05, renewalCount 0, renewedDays 0). Gọi `POST /api/loans/1/renew` với `{"extraDays":3}`: `overdueDays = 0`, `renewalCount = 0 < 2`, `usedDays = 0`, `0 + 3 ≤ 10` nên mã này cho 200, đặt `dueDate = 2027-01-08`, `renewalCount = 1`, `renewedDays = 3` và ghi một dòng lịch sử — đáng lẽ phải là 409. Tương tự phiếu #13 (RETURNED, thành viên 1) cũng bị "gia hạn" lại.
+Ví dụ dữ liệu mẫu: phiếu #1 là RESERVED (sách 3, thành viên 1, dueDate 2027-01-05, renewalCount 0, renewedDays 0). Gọi `POST /api/loans/1/renew` với `{"extraDays":3}`: `overdueDays = 0`, `renewalCount = 0 < 2`, `usedDays = 0`, `0 + 3 ≤ 10` nên mã này cho 200, đặt `dueDate = 2027-01-08`, `renewalCount = 1`, `renewedDays = 3` và ghi một dòng lịch sử — đáng lẽ phải là 409. Tương tự phiếu #12 (CANCELLED, thành viên 2, dueDate 2026-12-29, chưa quá hạn) cũng bị gia hạn lại: gọi `POST /api/loans/12/renew` với `{"extraDays":1}` thì mã trả 200, đổi dueDate thành 2026-12-30 và ghi lịch sử — đáng lẽ 409.
 
 **Cách sửa đúng:** sau `findLoan(loanId)`, trước khi tính quá hạn, thêm:
 

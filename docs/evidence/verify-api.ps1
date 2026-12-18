@@ -1,10 +1,15 @@
 # Real HTTP verification for BookNest - runs against a LIVE backend and a freshly loaded database/init.sql.
 # Inputs are real HTTP calls; every line shows the literal status code and response body.
+# Requires PowerShell 7+ (pwsh). Set BOOKNEST_DB_PASSWORD to the same value as DB_PASSWORD in booknest-library/.env
+# (the password is never stored in this file). Example: $env:BOOKNEST_DB_PASSWORD = "<your MySQL password>"; pwsh -File docs/evidence/verify-api.ps1
 param(
   [string]$BaseUrl = "http://localhost:8080",
   [string]$MysqlExe = "C:\Program Files\MySQL\MySQL Server 8.0\bin\mysql.exe",
-  [string]$DbPassword = "SET_FROM_ENV_BOOKNEST_DB_PASSWORD"
+  [string]$DbPassword = $env:BOOKNEST_DB_PASSWORD
 )
+if ([string]::IsNullOrEmpty($DbPassword)) {
+  throw "Set BOOKNEST_DB_PASSWORD (same value as DB_PASSWORD in booknest-library/.env) before running this script."
+}
 $env:MYSQL_PWD = $DbPassword
 
 function Sql([string]$query) {

@@ -25,7 +25,7 @@ Mục tiêu: (1) sửa tìm kiếm theo tên sách; (2) thêm lọc theo thành 
 - Kết hợp được với `status` và `memberId`. Không thay đổi hành vi `status` hiện có: rỗng → không lọc; giá trị không thuộc enum → 400.
 
 ### 3.2 Lọc theo thành viên `memberId`
-- Tham số query tùy chọn. Vắng mặt hoặc chuỗi rỗng → không lọc (nhất quán với `status`/`keyword`; quy ước này được chốt trong đặc tả, ca kiểm E42).
+- Tham số query tùy chọn. Vắng mặt (không gửi tham số) → không lọc. Có mặt, kể cả chuỗi rỗng, phải là chuỗi chỉ gồm chữ số (`^[0-9]+$`), parse được thành `long` và `> 0`; nếu không → 400 (ca kiểm E42).
 - Có giá trị: phải là chuỗi chỉ gồm chữ số (`^[0-9]+$`), parse được thành `long` và `> 0`; nếu không → 400 `{"error":...}`.
 - Thành viên không tồn tại → 404. Dùng được đồng thời với `status` và `keyword`; kết quả vẫn sắp xếp `id` tăng dần.
 
@@ -56,7 +56,7 @@ Mục tiêu: (1) sửa tìm kiếm theo tên sách; (2) thêm lọc theo thành 
 
 ### 4.3 Bảng `renewal_logs` (thiết kế)
 ```sql
-CREATE TABLE IF NOT EXISTS renewal_logs (
+CREATE TABLE renewal_logs (
   id BIGINT AUTO_INCREMENT PRIMARY KEY,
   loan_id BIGINT NOT NULL,
   old_due_date DATE NOT NULL,
@@ -180,15 +180,15 @@ Mọi lỗi trả `{"error": "..."}` (kể cả id sai kiểu trên path, query 
 
 | E32 | pickup đúng ngày cuối: phiếu #4 (borrowDate=2026-12-20, TODAY=2026-12-22 = borrowDate+2) | 200 → BORROWED, due giữ 2027-01-03 |
 | E33 | report from=to=2026-12-12 | Chỉ member 1: 1 phiếu, 0 trễ, totalFine 0 (không lỗi chia 0) |
-| E34 | renew phiếu quá hạn 4 ngày (fixture tạm: #6 due=2026-12-18), extraDays=2 | 200, fine = 3×5.000 + 1×10.000 = 25.000; due mới = 2026-12-24 |
-| E35 | renew phiếu quá hạn 5 ngày (fixture tạm: #6 due=2026-12-17), extraDays=1 | 200, fine = 3×5.000 + 2×10.000 = 35.000; due mới = 2026-12-23 |
-| E36 | renew phiếu quá hạn 6 ngày (fixture tạm: #6 due=2026-12-16), extraDays=1 | 409 |
+| E34 | renew phiếu quá hạn 4 ngày (fixture tạm: #11 due=2026-12-18; sách 4 phạt ngày 8.000, giá 240.000), extraDays=2 | 200, fine = 3×8.000 + 1×16.000 = 40.000; due mới = 2026-12-24 |
+| E35 | renew phiếu quá hạn 5 ngày (fixture tạm: #11 due=2026-12-17), extraDays=1 | 200, fine = 3×8.000 + 2×16.000 = 56.000; due mới = 2026-12-23 |
+| E36 | renew phiếu quá hạn 6 ngày (fixture tạm: #11 due=2026-12-16), extraDays=1 | 409 |
 | E37 | renew cùng phiếu lần 2 thành công (renewalCount 1 → 2) rồi lần 3 | lần 2 → 200; lần 3 → 409 |
 | E38 | return không gửi body / body `{}` / `{"condition":"GOOD"}` | mặc định GOOD; 200 |
 | E39 | return `{"condition":null}`, body là mảng, body là chuỗi | 400 |
 | E40 | return #7 với `{"condition":"MINOR_DAMAGE"}` (ca kiểm 2 mục 7) | lateFine 33.000, damageFee 9.000, pointsChange −8, member5 = 0 |
 | E41 | renew extraDays `"abc"`, `true`, `3.0`, `[3]`, body `[]` | 400 |
-| E42 | `GET /api/loans?memberId=` (rỗng) | Không lọc thành viên (quy ước: vắng/rỗng = không lọc) |
+| E42 | `GET /api/loans?memberId=` (có tham số nhưng rỗng) | 400 (không phải số nguyên dương); vắng hẳn tham số mới là không lọc |
 | E43 | `GET /api/loans?memberId=01` | Chấp nhận như 1 (chỉ gồm chữ số, giá trị dương) |
 | E44 | Backend khởi động với `init.sql` gốc (không có `renewal_logs`) | Hibernate `ddl-auto=update` tự tạo bảng `renewal_logs`; renew/history vẫn chạy |
 | E45 | Tạo phiếu mới thứ 4 của thành viên đang giữ 3 phiếu (RESERVED/BORROWED) | 409 như cũ; tạo phiếu hợp lệ → 201 |

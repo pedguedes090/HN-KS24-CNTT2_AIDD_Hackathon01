@@ -29,7 +29,8 @@
 
 ~~~shell
 # Nạp database/init.sql sạch, chạy backend: cd backend && .\gradlew.bat bootRun
-# Toàn bộ kịch bản: powershell -File docs/evidence/verify-api.ps1 (log đầy đủ: docs/evidence/api-evidence.txt)
+# Đặt biến môi trường trước khi chạy: $env:BOOKNEST_DB_PASSWORD = "<mật khẩu MySQL như DB_PASSWORD trong .env>" (script không lưu mật khẩu)
+# Toàn bộ kịch bản (PowerShell 7+): pwsh -File docs/evidence/verify-api.ps1 (log đầy đủ: docs/evidence/api-evidence.txt)
 curl.exe "http://localhost:8080/api/loans?keyword=harry"
 curl.exe "http://localhost:8080/api/loans?keyword=%20%20Clean%20Code%20%20"
 curl.exe "http://localhost:8080/api/loans?keyword=%20%20%20"
@@ -49,7 +50,7 @@ GET /api/loans?memberId=0 -> HTTP 400 {"error":"memberId must be a positive whol
 GET /api/loans?memberId=-1 -> HTTP 400 {"error":"memberId must be a positive whole number"}
 GET /api/loans?memberId=1.5 -> HTTP 400 {"error":"memberId must be a positive whole number"}
 GET /api/loans?memberId=9999 -> HTTP 404 {"error":"Member not found"}
-GET /api/loans?memberId= -> HTTP 200, 20 phiếu (rỗng = không lọc)
+GET /api/loans?memberId= -> HTTP 400 {"error":"memberId must be a positive whole number"} (có tham số nhưng rỗng: không phải số nguyên dương)
 GET /api/loans?memberId=01 -> HTTP 200, các phiếu của thành viên 1
 GET /api/loans?memberId=3&status=BORROWED&keyword=clean -> HTTP 200, 1 phiếu: id 9
 POST /api/loans/2/pickup -> HTTP 409 {"error":"Pick-up is only allowed from borrowDate to borrowDate + 2 days"} (hẹn 2026-12-24, hôm nay 2026-12-22)
@@ -157,7 +158,7 @@ Giao diện: chọn hỏng nhẹ + bấm "Trả sách" phiếu #5 → banner "Đ
 
 | STT | Đoạn mã lỗi | Hậu quả khi chạy thật (ví dụ bằng dữ liệu mẫu) | Cách sửa đúng |
 |---|---|---|---|
-| 1 | Trong renewLoan (LoanService.java của diff): sau "Loan loan = findLoan(loanId);" không có kiểm tra trạng thái, mã đi thẳng vào tính overdueDays. | Mọi phiếu RESERVED/RETURNED/CANCELLED đều gia hạn được. Ví dụ phiếu #1 đang RESERVED (dueDate 2027-01-05): POST /api/loans/1/renew {"extraDays":3} trả 200, đổi dueDate thành 2027-01-08, renewalCount=1, renewedDays=3 và ghi lịch sử; đáng lẽ 409. Phiếu #13 (RETURNED) cũng bị gia hạn lại. | Thêm ngay sau findLoan: "if (loan.getStatus() != LoanStatus.BORROWED) throw new ApiException(HttpStatus.CONFLICT, \"Only BORROWED loans can be renewed\");" |
+| 1 | Trong renewLoan (LoanService.java của diff): sau "Loan loan = findLoan(loanId);" không có kiểm tra trạng thái, mã đi thẳng vào tính overdueDays. | Mọi phiếu RESERVED/RETURNED/CANCELLED đều gia hạn được. Ví dụ phiếu #1 đang RESERVED (dueDate 2027-01-05): POST /api/loans/1/renew {"extraDays":3} trả 200, đổi dueDate thành 2027-01-08, renewalCount=1, renewedDays=3 và ghi lịch sử; đáng lẽ 409. Phiếu #12 (CANCELLED, dueDate 2026-12-29, chưa quá hạn) cũng bị gia hạn lại: POST /api/loans/12/renew {"extraDays":1} trả 200, dueDate thành 2026-12-30 thay vì 409. | Thêm ngay sau findLoan: "if (loan.getStatus() != LoanStatus.BORROWED) throw new ApiException(HttpStatus.CONFLICT, \"Only BORROWED loans can be renewed\");" |
 | 2 | Trong renewLoan: "if (usedDays + extraDays >= MEMBER_RENEWAL_DAY_QUOTA) throw ... 409". | Chặn nhầm tổng đúng bằng 10 ngày. Ví dụ thành viên 3 có phiếu #9 BORROWED renewedDays=7; phiếu #10 renew {"extraDays":3} cho usedDays 7 + 3 = 10, đề cho phép (đề ghi phiếu #10 thêm tối đa 3 ngày) nhưng mã trả 409 vì "10 >= 10". | Đổi điều kiện thành "if (usedDays + extraDays > MEMBER_RENEWAL_DAY_QUOTA)". |
 | 3 | Trong renewLoan: gọi "loan.setDueDate(newDueDate); ... loanRepository.save(loan);" rồi mới tạo RenewalLog và gán "log.setOldDueDate(loan.getDueDate()); log.setNewDueDate(newDueDate);". | Vì loan.dueDate đã bị ghi đè, oldDueDate luôn bằng newDueDate; lịch sử mất hạn trả cũ. Ví dụ phiếu #5 due 2026-12-24 gia hạn 3 ngày → hạn mới 2026-12-27, bản ghi đúng phải là old 2026-12-24 / new 2026-12-27 nhưng mã ghi 2026-12-27 / 2026-12-27. Phiếu #6: đúng 2026-12-19 → 2026-12-29 nhưng mã ghi 2026-12-29 / 2026-12-29. | Lưu "LocalDate oldDueDate = loan.getDueDate();" TRƯỚC khi setDueDate, rồi "log.setOldDueDate(oldDueDate); log.setNewDueDate(newDueDate);". |
 

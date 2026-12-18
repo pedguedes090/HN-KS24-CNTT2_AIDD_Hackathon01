@@ -1,12 +1,12 @@
 # Bằng chứng kiểm tra giao diện thật (React + Vite, trình duyệt Chromium qua CDP)
 
-Môi trường: backend Spring Boot chạy bằng \`gradlew.bat bootRun\` (cổng 8080), frontend \`npm run dev\` (cổng 5173), MySQL 8 nạp \`database/init.sql\` sạch. Thao tác thật trên DOM: gõ phím (dispatch input/change event qua native setter), bấm nút, tải lại trang.
+Môi trường: backend Spring Boot chạy bằng `gradlew.bat bootRun` (cổng 8080), frontend `npm run dev` (cổng 5173), MySQL 8 nạp `database/init.sql` sạch. Thao tác thật trên DOM: gõ phím (dispatch input/change event qua native setter), bấm nút, tải lại trang.
 
 ## Kết quả quan sát
 
 | Thao tác UI | Kết quả thật |
 |---|---|
-| Tìm \`harry\` trong ô "Tìm theo tên sách" | Bảng còn 6 dòng: id 1, 6, 10, 13, 14, 20 |
+| Tìm `harry` trong ô "Tìm theo tên sách" | Bảng còn 6 dòng: id 1, 6, 10, 13, 14, 20 |
 | Chọn thành viên 3 | Bảng còn 4 dòng: id 3, 9, 10, 17 |
 | Kết hợp thành viên 3 + trạng thái "Đang mượn" | Bảng còn 2 dòng: id 9, 10 (đều "Đang mượn") |
 | Bấm "Nhận sách" phiếu #1 | Banner "Đã nhận sách cho phiếu #1"; dòng #1 chuyển trạng thái "Đang mượn"; nút đổi thành Gia hạn / Trả sách / Lịch sử |
@@ -17,6 +17,7 @@ Môi trường: backend Spring Boot chạy bằng \`gradlew.bat bootRun\` (cổn
 | Tải lại trang | Phiếu #5 vẫn "Đã trả", "Nguyen Thu Trang (50 điểm)", "1 lần / 3 ngày" |
 | Form tạo phiếu sau khi tải trang | Giá trị mặc định động: member=1, book=1, ngày=2026-12-22 (lấy từ API, không hardcode trong mã) |
 | Bấm "Tạo phiếu" | Banner "Đã tạo phiếu mượn #21, hạn trả 2027-01-05"; bảng có dòng #21 trạng thái "Đã đặt" |
-| Console trình duyệt sau tải lại | Không có mục \`[error]\` màu đỏ; chỉ còn cảnh báo a11y \`[issue] A form field element should have an id or name attribute\` (không phải lỗi) |
+| Chọn from=2026-12-01, to=2026-12-21 (chưa bấm nút Xem báo cáo) | Bảng báo cáo tự cập nhật 4 dòng như trên khi đủ hai ngày |
+| Console trình duyệt sau tải lại (đã thêm thuộc tính name cho ô nhập) | Chỉ còn 3 dòng debug/info của Vite/React; KHÔNG còn `[error]` và KHÔNG còn `[issue]` cảnh báo form thiếu id/name |
 
-Ghi chú: lỗi 404 \`/favicon.ico\` ban đầu đã được xử lý bằng \`<link rel="icon" href="data:image/svg+xml,...">\` trong \`frontend/index.html\`; sau đó Console không còn lỗi 404.
+Ghi chú: lỗi 404 `/favicon.ico` ban đầu đã được xử lý bằng `<link rel="icon" href="data:image/svg+xml,...">` trong `frontend/index.html`; sau đó Console không còn lỗi 404.

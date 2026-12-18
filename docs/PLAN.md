@@ -34,7 +34,7 @@ Kiểm chứng:
 
 Thay đổi:
 - `model/RenewalLog.java`, `repository/RenewalLogRepository.java` (`findByLoanIdOrderByIdAsc`).
-- `init.sql`: thêm `CREATE TABLE IF NOT EXISTS renewal_logs ...` (chỉ thêm bảng, không sửa dữ liệu mẫu).
+- `init.sql`: thêm `CREATE TABLE renewal_logs ...` (chỉ thêm bảng, không sửa dữ liệu mẫu; file bắt đầu bằng DROP DATABASE nên không cần IF NOT EXISTS).
 - `LoanRepository`: `findByMemberIdAndStatus(memberId, status)`.
 - `LoanService`: `calculateLateFine` (static, dùng chung), `getLoanDetail`, `renewLoan` (validate extraDays 400 → 404 → BORROWED 409 → quá hạn >5 409 → renewalCount≥2 409 → quota >10 409; hạn mới; phạt; cập nhật; ghi log với oldDueDate CŨ; trả loan+fine+history; `@Transactional`).
 - `LoanController`: `GET /{id}`, `POST /{id}/renew` parse JSON chặt (`isIntegralNumber && canConvertToInt`); body thiếu → extraDays null → 400.
@@ -60,7 +60,7 @@ Thay đổi:
 Kiểm chứng:
 1. compileJava.
 2. Nạp `init.sql` + chạy backend.
-3. curl: #5 GOOD (pointsChange +10, member1 50, lateFine 0); nạp lại → #5 không body (mặc định GOOD), nạp lại → #5 `{}` (GOOD), nạp lại → #5 MINOR_DAMAGE (damageFee 17200, points +10, returned); `{"condition":null}` → 400; nạp lại → #8 (lateFine 79000 trần, member4 25→15, pointsChange −10); #7 (lateFine 33000, member5 8→0, pointsChange −8, damageFee 0); nạp lại → #7 MINOR_DAMAGE (lateFine 33000, damageFee 9000, pointsChange −8); #6 (lateFine 15000, pointsChange 0); #1/#13 (409); #9999 (404); condition BAD/good/123 (400); sau RETURNED gọi lại pickup/renew/return (409); báo cáo 2026-12-01..2026-12-21 → 4 dòng: member 1 (1,0,0), member 2 (1,1,70000), member 3 (1,1,56000), member 4 (1,1,10000); báo cáo from=to=2026-12-12 → chỉ member 1 (1,0,0); thiếu ngày/sai định dạng/2026-02-30/from>to (400).
+3. curl: #5 GOOD (pointsChange +10, member1 50, lateFine 0); nạp lại → #5 không body (mặc định GOOD), nạp lại → #5 `{}` (GOOD), nạp lại → #5 MINOR_DAMAGE (damageFee 17200, points +10, returned); `{"condition":null}` → 400; nạp lại → #8 (lateFine 79000 trần, member4 25→15, pointsChange −10); #7 (lateFine 33000, member5 8→0, pointsChange −8, damageFee 0); nạp lại → #7 MINOR_DAMAGE (lateFine 33000, damageFee 9000, pointsChange −8); #6 trả GOOD sau khi đã gia hạn (hạn mới 2026-12-29): lateFine 0, renewalFine 15000, pointsChange +10; #1/#13 (409); #9999 (404); condition BAD/good/123 (400); sau RETURNED gọi lại pickup/renew/return (409); báo cáo 2026-12-01..2026-12-21 → 4 dòng: member 1 (1,0,0), member 2 (1,1,70000), member 3 (1,1,56000), member 4 (1,1,10000); báo cáo from=to=2026-12-12 → chỉ member 1 (1,0,0); thiếu ngày/sai định dạng/2026-02-30/from>to (400).
 4. `npm run build`.
 - Commit: `feat(returns): add return processing, reward points, damage rule and member report`.
 
@@ -73,7 +73,7 @@ Kiểm chứng:
 
 ## Bước 6 — Bằng chứng, submission, kiểm tra cuối
 
-- Tạo `docs/evidence/verify-api.ps1` (không tạo `scripts/`) nạp DB sạch + gọi curl + ghi log thật vào `docs/evidence/*.txt`; dán đầu vào + kết quả thật vào các mục 2–4 `submission.md`.
+- Tạo `docs/evidence/verify-api.ps1` (không tạo `scripts/`) nạp DB sạch + gọi curl + ghi log thật vào `docs/evidence/*.txt`; dán đầu vào + kết quả thật vào các mục 2–4 `submission.md`. Script chạy bằng `pwsh` 7+, mật khẩu MySQL lấy từ biến môi trường `BOOKNEST_DB_PASSWORD`, không lưu trong repo.
 - Kiểm chứng bổ sung: chạy backend với `init.sql` gốc (tạm thời bỏ phần CREATE renewal_logs) để xác nhận Hibernate tự tạo bảng; regression `POST /api/loans` tạo phiếu + chặn phiếu thứ 4 + lọc status; tạo phiếu trên UI, kiểm tra Console không lỗi đỏ.
 - Chạy `npm run build` ghi output; `git status`; `git log --oneline`; `git diff --stat <baseline> HEAD`.
 - Kiểm tra giao diện bằng trình duyệt (nếu chạy được dev server): nhận sách, gia hạn, xem lịch sử, trả sách, báo cáo, tải lại trang dữ liệu còn.
@@ -84,5 +84,6 @@ Kiểm chứng:
 
 - Bước 0–6: HOÀN TẤT. Mọi ca kiểm chứng ở trên đã chạy thật; log ở `docs/evidence/api-evidence.txt`, `docs/evidence/ui-evidence.md`, `docs/evidence/00-original-init-startup.txt`. Kết quả điền trong `submission.md`.
 - Commit thực tế: baseline `bf5715e` (starter-kit gốc) → `52bca44` docs → `d4f5748` backend (4.1 + 4.2 + 4.3) → `2430644` frontend (4.1–4.3 UI) → `1f17483` fix API body-less → `074b9c9` fix favicon + filter race → `18a8c6e` docs (review fixes, bằng chứng, phản biện) → commit cuối điền `submission.md`. Các bước code được gộp thành 3 commit tiến độ (backend, frontend, fixes) thay vì 1 commit/bước nhỏ vì các bước 4.1–4.3 dùng chung `LoanService`, `App.jsx`, `loansApi.js`.
-- Khác biệt so với kế hoạch ban đầu (đã cập nhật SPEC/AGENTS tương ứng): (1) thêm `frontend/index.html` chỉ với thẻ favicon để Console không còn lỗi đỏ 404; (2) `LoanController` đọc body thô bằng `ObjectMapper` cho renew/return để POST không body/không Content-Type vẫn trả 400/200 đúng quy tắc thay vì 415; (3) `App.jsx` dùng `useEffect` theo dõi `filters` để đổi nhiều bộ lọc không bị race; (4) form tạo phiếu và ô báo cáo không hardcode ngày/id mẫu.
+- Khác biệt so với kế hoạch ban đầu (đã cập nhật SPEC/AGENTS tương ứng): (1) thêm `frontend/index.html` chỉ với thẻ favicon để Console không còn lỗi đỏ 404; (2) `LoanController` đọc body thô bằng `ObjectMapper` cho renew/return để POST không body/không Content-Type vẫn trả 400/200 đúng quy tắc thay vì 415; (3) `App.jsx` dùng `useEffect` theo dõi `filters` kèm sequence guard `useRef` để bỏ response cũ khi đổi bộ lọc nhanh; (4) form tạo phiếu và ô báo cáo không hardcode ngày/id mẫu.
 - Kiểm chứng bổ sung: backend khởi động với `init.sql` gốc không có `renewal_logs` → Hibernate tự tạo bảng và renew #5 trả 200; regression tạo phiếu (201/201/409 khi vượt 3 phiếu), lọc `status=RETURNED`; UI tạo phiếu #21 thành công, Console không có mục `[error]`.
+- Sau rà soát độc lập (subagent lần 2): bỏ mật khẩu MySQL hardcode khỏi `docs/evidence/verify-api.ps1` (đọc từ biến môi trường `BOOKNEST_DB_PASSWORD`; đã purge khỏi lịch sử git và force-push); `memberId=` rỗng trả 400; thay ví dụ phiếu #13 bằng #12 (CANCELLED) trong phản biện; đồng bộ mô tả E34–E36 (fixture #11, phạt 40.000/56.000), kỳ vọng #6 khi trả (lateFine 0, renewalFine 15000, pointsChange +10), câu lệnh `CREATE TABLE`; hướng dẫn chạy script bằng `pwsh`.
