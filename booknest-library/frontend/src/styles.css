@@ -39,6 +39,10 @@ button {
   font-weight: 600;
 }
 button.secondary { background: #475569; margin-right: 4px; }
+.actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.days-input { width: 56px; padding: 6px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.filter-row { flex-wrap: wrap; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: 8px 10px; border-bottom: 1px solid #e2e8f0; text-align: left; }
 th { background: #f1f5f9; }
