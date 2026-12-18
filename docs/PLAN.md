@@ -79,3 +79,10 @@ Kiểm chứng:
 - Kiểm tra giao diện bằng trình duyệt (nếu chạy được dev server): nhận sách, gia hạn, xem lịch sử, trả sách, báo cáo, tải lại trang dữ liệu còn.
 - Điền mục 1 và 6 `submission.md`, ghi chú phạm vi sửa.
 - Commit cuối `docs: record real run evidence and git/build summary`; `git status` phải sạch; `.env`, `backend/build`, `.gradle`, `node_modules` không bị track.
+
+## Trạng thái thực hiện (cập nhật sau khi hoàn tất)
+
+- Bước 0–6: HOÀN TẤT. Mọi ca kiểm chứng ở trên đã chạy thật; log ở `docs/evidence/api-evidence.txt`, `docs/evidence/ui-evidence.md`, `docs/evidence/00-original-init-startup.txt`. Kết quả điền trong `submission.md`.
+- Commit thực tế: baseline `bf5715e` (starter-kit gốc) → `52bca44` docs → `d4f5748` backend (4.1 + 4.2 + 4.3) → `2430644` frontend (4.1–4.3 UI) → `1f17483` fix API body-less → `074b9c9` fix favicon + filter race → `18a8c6e` docs (review fixes, bằng chứng, phản biện) → commit cuối điền `submission.md`. Các bước code được gộp thành 3 commit tiến độ (backend, frontend, fixes) thay vì 1 commit/bước nhỏ vì các bước 4.1–4.3 dùng chung `LoanService`, `App.jsx`, `loansApi.js`.
+- Khác biệt so với kế hoạch ban đầu (đã cập nhật SPEC/AGENTS tương ứng): (1) thêm `frontend/index.html` chỉ với thẻ favicon để Console không còn lỗi đỏ 404; (2) `LoanController` đọc body thô bằng `ObjectMapper` cho renew/return để POST không body/không Content-Type vẫn trả 400/200 đúng quy tắc thay vì 415; (3) `App.jsx` dùng `useEffect` theo dõi `filters` để đổi nhiều bộ lọc không bị race; (4) form tạo phiếu và ô báo cáo không hardcode ngày/id mẫu.
+- Kiểm chứng bổ sung: backend khởi động với `init.sql` gốc không có `renewal_logs` → Hibernate tự tạo bảng và renew #5 trả 200; regression tạo phiếu (201/201/409 khi vượt 3 phiếu), lọc `status=RETURNED`; UI tạo phiếu #21 thành công, Console không có mục `[error]`.
